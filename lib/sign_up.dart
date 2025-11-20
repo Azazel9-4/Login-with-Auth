@@ -13,50 +13,86 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
   final CollectionReference users =
       FirebaseFirestore.instance.collection('users');
 
+  bool _loading = false;
+  bool _obscurePassword = true;
+
   Future<void> _signUp() async {
     if (_formKey.currentState!.validate()) {
-      await users.add({
-        'first_name': _firstNameController.text,
-        'last_name': _lastNameController.text,
-        'username': _usernameController.text,
-        'password': _passwordController.text,
-      });
-ScaffoldMessenger.of(context).showSnackBar(
-  SnackBar(
-    content: const Text('Account Successfully Created!',
-        style: TextStyle(color: Colors.black)),
-    backgroundColor: const Color(0xFF1DB954),
-    behavior: SnackBarBehavior.floating,
-    margin: const EdgeInsets.all(12),shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-  ),
-);
-    await Future.delayed(const Duration(seconds: 1));
-    Navigator.pushReplacementNamed(context, '/login');
+      setState(() => _loading = true);
+
+      try {
+        // Check if username already exists
+        final usernameSnapshot = await users
+            .where('username', isEqualTo: _usernameController.text)
+            .get();
+
+        if (usernameSnapshot.docs.isNotEmpty) {
+          _showError("Username already exists!");
+          setState(() => _loading = false);
+          return;
+        }
+
+        await users.add({
+          'first_name': _firstNameController.text,
+          'last_name': _lastNameController.text,
+          'username': _usernameController.text,
+          'email': _emailController.text,
+          'password': _passwordController.text,
+          'isGoogleUser': false,
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text(
+            'Account Successfully Created!',
+            style: TextStyle(color: Colors.black),
+          ),
+          backgroundColor: const Color(0xFF1DB954),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(12),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10)),
+        ));
+
+        await Future.delayed(const Duration(seconds: 1));
+        Navigator.pushReplacementNamed(context, '/login');
+      } catch (e) {
+        _showError("Sign-Up Failed: $e");
+      } finally {
+        setState(() => _loading = false);
+      }
     }
   }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message, style: const TextStyle(color: Colors.white)),
+      backgroundColor: Colors.redAccent,
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.all(12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
+        automaticallyImplyLeading: false, // remove default back arrow
         backgroundColor: const Color(0xFF2E2626),
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF1DB954)),
-          onPressed: () {
-            Navigator.pushReplacementNamed(context, '/'); // Back to HomeScreen
-          },
-        ),
         title: const Text(
           'Aexor',
           style: TextStyle(
             color: Color(0xFF1DB954),
-            fontWeight: FontWeight.bold, fontSize: 30,
+            fontWeight: FontWeight.bold,
+            fontSize: 30,
           ),
         ),
         centerTitle: true,
@@ -66,20 +102,24 @@ ScaffoldMessenger.of(context).showSnackBar(
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
           child: Column(
             children: [
-              const SizedBox(height: 20),
-              const SizedBox(height: 15),
-              const Text(
-                "Sign Up",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 36,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
-                ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Color(0xFF1DB954)),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Sign Up',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 40),
-
-              // ===== Form Fields =====
+              const SizedBox(height: 20),
               Form(
                 key: _formKey,
                 child: Column(
@@ -90,49 +130,35 @@ ScaffoldMessenger.of(context).showSnackBar(
                     const SizedBox(height: 16),
                     _buildTextField(_usernameController, 'Username'),
                     const SizedBox(height: 16),
+                    _buildTextField(_emailController, 'Email', isEmail: true),
+                    const SizedBox(height: 16),
                     _buildTextField(_passwordController, 'Password',
-                        obscureText: true),
+                        obscureText: _obscurePassword, isPassword: true),
                   ],
                 ),
               ),
-              const SizedBox(height: 40),
-
-              // ===== Sign Up Button =====
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: _signUp,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1DB954),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15),
+              const SizedBox(height: 30),
+              _loading
+                  ? const CircularProgressIndicator(color: Color(0xFF1DB954))
+                  : SizedBox(
+                      width: double.infinity,
+                      height: 55,
+                      child: ElevatedButton(
+                        onPressed: _signUp,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1DB954),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15)),
+                        ),
+                        child: const Text(
+                          'Create Account',
+                          style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: const Text(
-                    'Create Account',
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // ===== Login Text =====
-              TextButton(
-                onPressed: () {
-                  Navigator.pushReplacementNamed(context, '/login');
-                },
-                child: const Text(
-                  "Already have an account? Log in",
-                  style: TextStyle(
-                    color: Color(0xFF1DB954),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -140,38 +166,55 @@ ScaffoldMessenger.of(context).showSnackBar(
     );
   }
 
-  // ===== Helper TextField Builder =====
-Widget _buildTextField(TextEditingController controller, String label,
-    {bool obscureText = false}) {
-  return TextFormField(
-    controller: controller,
-    obscureText: obscureText,
-    style: const TextStyle(color: Colors.white),
-    validator: (value) => value!.isEmpty ? 'Enter $label' : null,
-    decoration: InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(color: Color(0xFFB3B3B3)),
-      filled: true,
-      fillColor: Colors.black,
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFB3B3B3)),
+  Widget _buildTextField(TextEditingController controller, String label,
+      {bool obscureText = false, bool isEmail = false, bool isPassword = false}) {
+    return TextFormField(
+      controller: controller,
+      obscureText: obscureText,
+      style: const TextStyle(color: Colors.white),
+      keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.text,
+      validator: (value) {
+        if (value == null || value.isEmpty) return 'Enter $label';
+        if (isEmail && !RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+          return 'Enter a valid email';
+        }
+        return null;
+      },
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFFB3B3B3)),
+        filled: true,
+        fillColor: Colors.black,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFB3B3B3)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFF1DB954), width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Colors.red),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Colors.red, width: 2),
+        ),
+        suffixIcon: isPassword
+            ? IconButton(
+                icon: Icon(
+                  obscureText ? Icons.visibility : Icons.visibility_off,
+                  color: Colors.grey,
+                ),
+                onPressed: () {
+                  setState(() {
+                    _obscurePassword = !_obscurePassword;
+                  });
+                },
+              )
+            : null,
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF1DB954), width: 2),
-      ),
-      // 👇 Keep rounded corners on error
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF1DB954)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF1DB954), width: 2),
-      ),
-      errorStyle: const TextStyle(color: Color(0xFFFF5252)),
-    ),
-  );
-}
+    );
+  }
 }

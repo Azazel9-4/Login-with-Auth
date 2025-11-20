@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/player_manager.dart';
 import '../services/mini_player.dart'; // Import the new mini player
-
+import 'package:firebase_auth/firebase_auth.dart'; // ✅ Add this
+import 'package:google_sign_in/google_sign_in.dart'; // ✅ Add this
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -112,8 +113,8 @@ class _HomePageState extends State<HomePage> {
   Widget _buildSongTile(int index) {
     final song = songs[index];
     return GestureDetector(
-onTap: () {
-  PlayerManager.playSong({
+onTap: () async {
+  await PlayerManager.playSong({
     ...song,
     'index': index,
     'songs': songs,
@@ -121,6 +122,7 @@ onTap: () {
   });
   _openLyrics(index);
 },
+
 
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 3),
@@ -152,6 +154,7 @@ Widget build(BuildContext context) {
     backgroundColor: Colors.transparent, // Let background show through
     appBar: AppBar(
       backgroundColor: Colors.transparent,
+      automaticallyImplyLeading: false,
       elevation: 0,
       title: const Text(
         'Aexor',
@@ -163,6 +166,39 @@ Widget build(BuildContext context) {
         ),
       ),
       centerTitle: true,
+        actions: [
+        // Circular account icon with popup menu
+        Padding(
+          padding: const EdgeInsets.only(right: 16.0),
+          child: PopupMenuButton<int>(
+            onSelected: (item) async {
+              if (item == 0) {
+                PlayerManager.stop();
+                // Logout logic
+                await FirebaseAuth.instance.signOut();
+                await GoogleSignIn().signOut();
+                // Navigate back to login
+                if (mounted) {
+                  Navigator.pushReplacementNamed(context, '/login');
+                }
+              }
+            },
+            icon: const CircleAvatar(
+              backgroundColor: Color(0xFF1DB954),
+              child: Icon(Icons.person, color: Colors.black),
+            ),
+            itemBuilder: (context) => [
+              const PopupMenuItem<int>(
+                value: 0,
+                child: ListTile(
+                  leading: Icon(Icons.logout, color: Colors.black),
+                  title: Text('Logout'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     ),
     body: Stack(
       children: [
