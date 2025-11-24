@@ -1,15 +1,17 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'log_in.dart';
-import 'sign_up.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'song_lyrics_display/navigation/lyrics_page.dart';
-import 'pages/account_info_page.dart';
+
 import 'otp_service.dart';
 import 'otp_verification_page.dart';
+import 'log_in.dart';
+import 'sign_up.dart';
+import 'song_lyrics_display/navigation/lyrics_page.dart';
+import 'pages/account_info_page.dart';
+import 'song_lyrics_display/navigation/home_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +31,7 @@ class MyApp extends StatelessWidget {
         primarySwatch: Colors.green,
         scaffoldBackgroundColor: Colors.black,
       ),
-      home: const HomeScreen(),
+      home: const AuthWrapper(),
       routes: {
         '/lyrics': (_) => const LyricsPage(),
         '/account': (_) => const AccountInfoPage(),
@@ -39,6 +41,38 @@ class MyApp extends StatelessWidget {
   }
 }
 
+/// Checks if a Firebase user is already logged in
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      // Logged-in user
+      return FutureBuilder<DocumentSnapshot>(
+        future: FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Scaffold(
+              backgroundColor: Colors.black,
+              body: Center(
+                child: CircularProgressIndicator(color: Color(0xFF1DB954)),
+              ),
+            );
+          }
+          final data = snapshot.data!.data() as Map<String, dynamic>;
+          return HomePage(userData: data);
+        },
+      );
+    } else {
+      // Not logged in
+      return const HomeScreen();
+    }
+  }
+}
+
+/// HOME SCREEN (Login/Signup)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -54,47 +88,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn();
-      await googleSignIn.signOut(); // always fresh login
+      await googleSignIn.signOut(); // ensure fresh login
 
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-      if (googleUser == null) {
-        setState(() => _googleLoading = false);
-        return;
-      }
+      if (googleUser == null) return;
 
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
+      final googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
 
-      final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+      final userCredential =
+          await FirebaseAuth.instance.signInWithCredential(credential);
       final user = userCredential.user;
 
-      // Get user info
-      final fullName = user?.displayName ?? "";
-      final email = user?.email ?? "";
-      final photoUrl = user?.photoURL ?? "";
+      if (user == null) return;
 
-      // Split full name
-      List<String> parts = fullName.trim().split(" ");
-      String firstName = parts.length > 1 ? parts.sublist(0, parts.length - 1).join(" ") : fullName;
-      String lastName = parts.length > 1 ? parts.last : "";
-
+      // Save user in Firestore if new
       final users = FirebaseFirestore.instance.collection('users');
-      final userDoc = await users.doc(user!.uid).get();
-
-      // Save user if new
+      final userDoc = await users.doc(user.uid).get();
       if (!userDoc.exists) {
         await users.doc(user.uid).set({
-          'first_name': firstName,
-          'last_name': lastName,
-          'full_name': fullName,
-          'email': email,
-          'photo_url': photoUrl,
+          'full_name': user.displayName ?? '',
+          'email': user.email ?? '',
+          'photo_url': user.photoURL ?? '',
           'isGoogleUser': true,
-          'isVerified': false, // flag for OTP verification
           'created_at': DateTime.now(),
         });
       }
@@ -102,14 +121,12 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       // Send OTP
-      final otp = await OTPService.sendOtpToEmail(email);
-
-      // Go to OTP page
+      final otp = await OTPService.sendOtpToEmail(user.email ?? '');
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => OtpVerificationPage(
-            email: email,
+            email: user.email ?? '',
             otp: otp,
             userId: user.uid,
           ),
@@ -118,11 +135,13 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Google Sign-In failed: $e"), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text("Google Sign-In failed: $e"),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
-      if (!mounted) return;
-      setState(() => _googleLoading = false);
+      if (!mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -138,13 +157,14 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const Icon(Icons.headphones, color: Color(0xFF1DB954), size: 110),
               const SizedBox(height: 20),
-              const Text(
-                'Aexor',
-                style: TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.bold),
-              ),
+              const Text('Aexor',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 38,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 50),
 
-              // Create Account
+              // Sign Up
               SizedBox(
                 width: double.infinity,
                 height: 55,
@@ -154,9 +174,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1DB954),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
                   ),
-                  child: const Text('Create an Account', style: TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.bold)),
+                  child: const Text('Create an Account',
+                      style: TextStyle(
+                          color: Colors.black,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 20),
@@ -172,9 +197,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.black,
                     side: const BorderSide(color: Color(0xFF1DB954), width: 2),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
                   ),
-                  child: const Text('Login', style: TextStyle(color: Color(0xFF1DB954), fontSize: 18, fontWeight: FontWeight.bold)),
+                  child: const Text('Login',
+                      style: TextStyle(
+                          color: Color(0xFF1DB954),
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 40),
@@ -186,7 +216,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _googleLoading ? null : () => _signInWithGoogle(context),
                   icon: _googleLoading
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
                       : Image.asset('assets/logo/google2.png', height: 24),
                   label: Text(
                     _googleLoading ? 'Signing in...' : 'Continue with Google',
@@ -194,7 +229,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Colors.white, width: 1.5),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
                   ),
                 ),
               ),
@@ -205,3 +241,4 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+ 

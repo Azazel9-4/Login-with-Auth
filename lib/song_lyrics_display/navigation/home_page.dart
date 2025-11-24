@@ -6,7 +6,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final Map<String, dynamic>? userData; 
+
+  const HomePage({super.key,this.userData});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -41,14 +43,6 @@ class _HomePageState extends State<HomePage> {
       'albumUrl': 'assets/logo/album_cover/robbers_album.jpg',
     },
     {
-      'title': 'August',
-      'artist': 'Taylor Swift',
-      'musicUrl': 'assets/logo/songs/august.mp3',
-      'lyricsUrl': 'assets/logo/lyrics/august.txt',
-      'coverUrl': 'assets/logo/covers/august.jpg',
-      'albumUrl': 'assets/logo/album_cover/august_album.jpg',
-    },
-    {
       'title': 'Cardigan',
       'artist': 'Taylor Swift',
       'musicUrl': 'assets/logo/songs/cardigan.mp3',
@@ -63,6 +57,14 @@ class _HomePageState extends State<HomePage> {
       'lyricsUrl': 'assets/logo/lyrics/luther.txt',
       'coverUrl': 'assets/logo/covers/luther.jpg',
       'albumUrl': 'assets/logo/album_cover/luther_album.jpg',
+    },
+    {
+      'title': 'August',
+      'artist': 'Taylor Swift',
+      'musicUrl': 'assets/logo/songs/august.mp3',
+      'lyricsUrl': 'assets/logo/lyrics/august.txt',
+      'coverUrl': 'assets/logo/covers/august.jpg',
+      'albumUrl': 'assets/logo/album_cover/august_album.jpg',
     },
     {
       'title': 'Falling',
@@ -97,6 +99,20 @@ class _HomePageState extends State<HomePage> {
       'albumUrl': 'assets/logo/album_cover/as_it_was_album.jpg',
     },
   ];
+  Map<String, dynamic> get currentUserInfo {
+    // If Firestore login: use passed data
+    if (widget.userData != null) {
+      return widget.userData!;
+    }
+
+    // Else, fallback to Google login via FirebaseAuth
+    final user = FirebaseAuth.instance.currentUser;
+    return {
+      'full_name': user?.displayName ?? 'User',
+      'email': user?.email ?? '',
+      'photo_url': user?.photoURL ?? '',
+    };
+  }
 
   @override
   void initState() {
@@ -168,19 +184,22 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+// HomePage
                 ListTile(
                   leading: const Icon(Icons.info, color: Colors.white),
-                  title: const Text("Account Information",
-                      style: TextStyle(color: Colors.white)),
+                  title: const Text("Account Information", style: TextStyle(color: Colors.white)),
                   onTap: () {
                     Navigator.pop(context);
                     showDialog(
                       context: context,
                       barrierColor: Colors.black.withOpacity(0.2),
-                      builder: (_) => const AccountInfoPage(),
+                      builder: (_) => AccountInfoPage(
+                        userData: currentUserInfo, // pass Firestore user data
+                      ),
                     );
                   },
                 ),
+
                 ListTile(
                   leading: const Icon(Icons.logout, color: Colors.white),
                   title: const Text("Logout",

@@ -63,10 +63,10 @@ class _LyricsPageState extends State<LyricsPage> {
             if (!mounted) return;
 
           if (PlayerManager.repeatMode.value == RepeatMode.one) {
-            _updateSong(); // repeat same song
+            _updateSong(); 
           } else if (PlayerManager.shuffle.value) {
             _currentIndex = Random().nextInt(_songs.length);
-            _updateSong(); // 🔥 FORCE shuffle even in auto-next
+            _updateSong(); 
           } else {
             _playNextSong();
           }

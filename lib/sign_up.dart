@@ -44,11 +44,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
         await users.add({
           'first_name': _firstNameController.text,
           'last_name': _lastNameController.text,
+          'full_name': '${_firstNameController.text} ${_lastNameController.text}', // NEW
           'username': _usernameController.text,
           'email': _emailController.text,
           'password': _passwordController.text,
+          'photo_url': '', // default empty
           'isGoogleUser': false,
         });
+
 
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(

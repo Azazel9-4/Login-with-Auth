@@ -20,30 +20,42 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _loading = false; // for username/password login
 
-  Future<void> _login() async {
-    setState(() => _loading = true);
-    try {
-      final snapshot = await users
-          .where('username', isEqualTo: _usernameController.text)
-          .where('password', isEqualTo: _passwordController.text)
-          .get();
+ Future<void> _login() async {
+  setState(() => _loading = true);
+  try {
+    final snapshot = await users
+        .where('username', isEqualTo: _usernameController.text)
+        .where('password', isEqualTo: _passwordController.text)
+        .get();
 
-      if (snapshot.docs.isNotEmpty) {
-        if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
-          CupertinoPageRoute(builder: (context) => const HomePage()),
-        );
-      } else {
-        _showError("Invalid username or password!");
-      }
-    } catch (e) {
-      _showError("Login failed: $e");
-    } finally {
+    if (snapshot.docs.isNotEmpty) {
+      final doc = snapshot.docs.first;
+      final userData = {
+        'first_name': doc['first_name'],
+        'last_name': doc['last_name'],
+        'full_name': doc['full_name'],
+        'email': doc['email'],
+        'photo_url': doc['photo_url'] ?? '',
+      };
+
       if (!mounted) return;
-      setState(() => _loading = false);
+      Navigator.pushReplacement(
+        context,
+        CupertinoPageRoute(
+          builder: (_) => HomePage(userData: userData), // Pass Firestore info
+        ),
+      );
+    } else {
+      _showError("Invalid username or password!");
     }
+  } catch (e) {
+    _showError("Login failed: $e");
+  } finally {
+    if (!mounted) return;
+    setState(() => _loading = false);
   }
+}
+
 
   void _showError(String message) {
     if (!mounted) return;

@@ -1,14 +1,14 @@
-// services/player_manager.dart
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'dart:math';
 
 enum RepeatMode { off, one, all }
 
 class PlayerManager {
   static final AudioPlayer player = AudioPlayer();
 
-  // Notifiers
+
   static final ValueNotifier<Map<String, dynamic>?> current =
       ValueNotifier<Map<String, dynamic>?>(null);
   static final ValueNotifier<bool> isPlaying = ValueNotifier<bool>(false);
@@ -92,35 +92,40 @@ class PlayerManager {
 
   // 🔹 HANDLE WHEN SONG ENDS
   static Future<void> _handleSongCompletion() async {
-    isPlaying.value = false;
-    final mode = repeatMode.value;
     final currentSong = current.value;
-
     if (currentSong == null) return;
 
     final songs = currentSong['songs'] as List<Map<String, String>>?;
-    final index = currentSong['index'] as int?;
-
+    var index = currentSong['index'] as int?;
     if (songs == null || index == null) return;
 
-    if (mode == RepeatMode.one) {
-      // 🔁 Replay the same song
+    // 🔹 Determine next song
+    if (repeatMode.value == RepeatMode.one) {
       await playSong({
         ...songs[index],
         'index': index,
         'songs': songs,
       });
-    } else if (mode == RepeatMode.all) {
-      // ⏭ Play next song, looping back to start if needed
-      final nextIndex = (index + 1) % songs.length;
+    } else if (shuffle.value) {
+      int nextIndex;
+      do {
+        nextIndex = Random().nextInt(songs.length);
+      } while (nextIndex == index && songs.length > 1);
+      index = nextIndex;
       await playSong({
-        ...songs[nextIndex],
-        'index': nextIndex,
+        ...songs[index],
+        'index': index,
+        'songs': songs,
+      });
+    } else if (repeatMode.value == RepeatMode.all) {
+      index = (index + 1) % songs.length;
+      await playSong({
+        ...songs[index],
+        'index': index,
         'songs': songs,
       });
     } else {
-      // ❌ Repeat off — just stop
-      isPlaying.value = false;
+      await stop();
     }
   }
 }
