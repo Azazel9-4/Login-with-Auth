@@ -17,7 +17,8 @@ class PlayerManager {
   static final ValueNotifier<Duration> duration =
       ValueNotifier<Duration>(Duration.zero);
   static final ValueNotifier<RepeatMode> repeatMode =
-      ValueNotifier<RepeatMode>(RepeatMode.off);
+      ValueNotifier<RepeatMode>(RepeatMode.all);
+  static final ValueNotifier<bool> shuffle = ValueNotifier<bool>(false);
 
   static void init() {
     player.onPlayerComplete.listen((_) {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:log_in/pages/account_info_page.dart';
 import '../services/player_manager.dart';
-import '../services/mini_player.dart'; // Import the new mini player
-import 'package:firebase_auth/firebase_auth.dart'; // ✅ Add this
-import 'package:google_sign_in/google_sign_in.dart'; // ✅ Add this
+import '../services/mini_player.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -113,17 +115,15 @@ class _HomePageState extends State<HomePage> {
   Widget _buildSongTile(int index) {
     final song = songs[index];
     return GestureDetector(
-onTap: () async {
-  await PlayerManager.playSong({
-    ...song,
-    'index': index,
-    'songs': songs,
-    'albumUrl': song['albumUrl'] ?? song['coverUrl'],
-  });
-  _openLyrics(index);
-},
-
-
+      onTap: () async {
+        await PlayerManager.playSong({
+          ...song,
+          'index': index,
+          'songs': songs,
+          'albumUrl': song['albumUrl'] ?? song['coverUrl'],
+        });
+        _openLyrics(index);
+      },
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 3),
         decoration: BoxDecoration(
@@ -148,93 +148,127 @@ onTap: () async {
     );
   }
 
-@override
-Widget build(BuildContext context) {
-  return Scaffold(
-    backgroundColor: Colors.transparent, // Let background show through
-    appBar: AppBar(
-      backgroundColor: Colors.transparent,
-      automaticallyImplyLeading: false,
-      elevation: 0,
-      title: const Text(
-        'Aexor',
-        style: TextStyle(
-          color: Color.fromARGB(255, 3, 253, 24),
-          fontSize: 25,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1.1,
+  // -------------------------------------------
+  //   ⭐ CUSTOM PROFILE PANEL (replaces popup)
+  // -------------------------------------------
+  void _showProfilePanel() {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withOpacity(0.3),
+      builder: (_) => Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 260,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFF222222),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.info, color: Colors.white),
+                  title: const Text("Account Information",
+                      style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    showDialog(
+                      context: context,
+                      barrierColor: Colors.black.withOpacity(0.2),
+                      builder: (_) => const AccountInfoPage(),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.white),
+                  title: const Text("Logout",
+                      style: TextStyle(color: Colors.white)),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    PlayerManager.stop();
+                    await FirebaseAuth.instance.signOut();
+                    await GoogleSignIn().signOut();
+                    if (mounted) {
+                      Navigator.pushReplacementNamed(context, '/login');
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-      centerTitle: true,
+    );
+  }
+
+  // -------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        automaticallyImplyLeading: false,
+        elevation: 0,
+        title: const Text(
+          'Aexor',
+          style: TextStyle(
+            color: Color.fromARGB(255, 3, 253, 24),
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.1,
+          ),
+        ),
+        centerTitle: true,
         actions: [
-        // Circular account icon with popup menu
-        Padding(
-          padding: const EdgeInsets.only(right: 16.0),
-          child: PopupMenuButton<int>(
-            onSelected: (item) async {
-              if (item == 0) {
-                PlayerManager.stop();
-                // Logout logic
-                await FirebaseAuth.instance.signOut();
-                await GoogleSignIn().signOut();
-                // Navigate back to login
-                if (mounted) {
-                  Navigator.pushReplacementNamed(context, '/login');
-                }
-              }
-            },
-            icon: const CircleAvatar(
-              backgroundColor: Color(0xFF1DB954),
-              child: Icon(Icons.person, color: Colors.black),
-            ),
-            itemBuilder: (context) => [
-              const PopupMenuItem<int>(
-                value: 0,
-                child: ListTile(
-                  leading: Icon(Icons.logout, color: Colors.black),
-                  title: Text('Logout'),
-                ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: _showProfilePanel,
+              child: CircleAvatar(
+                backgroundImage:
+                    FirebaseAuth.instance.currentUser?.photoURL != null
+                        ? NetworkImage(
+                            FirebaseAuth.instance.currentUser!.photoURL!)
+                        : null,
+                backgroundColor: const Color(0xFF1DB954),
+                child: FirebaseAuth.instance.currentUser?.photoURL == null
+                    ? const Icon(Icons.person, color: Colors.black)
+                    : null,
               ),
-            ],
+            ),
           ),
-        ),
-      ],
-    ),
-    body: Stack(
-      children: [
-        // 🖼️ Background Image
-        Positioned.fill(
-          child: Image.asset(
-            'assets/logo/bg/bg_icon.jpg', // <--- replace with your own image
-            fit: BoxFit.cover,
+        ],
+      ),
+
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(background, fit: BoxFit.cover),
           ),
-        ),
 
-        // 🌑 Optional dark overlay for better text contrast
-        Positioned.fill(
-          child: Container(
-            color: Colors.black.withOpacity(0.5),
+          Positioned.fill(
+            child: Container(color: Colors.black.withOpacity(0.5)),
           ),
-        ),
 
-        // 🎵 Song list
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 100),
-            itemCount: songs.length,
-            itemBuilder: (context, i) => _buildSongTile(i),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ListView.builder(
+              padding: const EdgeInsets.only(bottom: 100),
+              itemCount: songs.length,
+              itemBuilder: (context, i) => _buildSongTile(i),
+            ),
           ),
-        ),
 
-        // 🎚️ Mini Player at the bottom
-        const Align(
-          alignment: Alignment.bottomCenter,
-          child: MiniPlayer(),
-        ),
-      ],
-    ),
-  );
-}
-
+          const Align(
+            alignment: Alignment.bottomCenter,
+            child: MiniPlayer(),
+          ),
+        ],
+      ),
+    );
+  }
 }

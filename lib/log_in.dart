@@ -1,8 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:log_in/main.dart';
 import 'song_lyrics_display/navigation/home_page.dart';
+import 'sign_up.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,7 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final CollectionReference users =
       FirebaseFirestore.instance.collection('users');
 
-  bool _loading = false;
+  bool _loading = false; // for username/password login
 
   Future<void> _login() async {
     setState(() => _loading = true);
@@ -28,9 +29,10 @@ class _LoginScreenState extends State<LoginScreen> {
           .get();
 
       if (snapshot.docs.isNotEmpty) {
+        if (!mounted) return;
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomePage()),
+          CupertinoPageRoute(builder: (context) => const HomePage()),
         );
       } else {
         _showError("Invalid username or password!");
@@ -38,59 +40,13 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       _showError("Login failed: $e");
     } finally {
+      if (!mounted) return;
       setState(() => _loading = false);
     }
   }
 
-  Future<void> _signInWithGoogle() async {
-  setState(() => _loading = true);
-  try {
-    final GoogleSignIn googleSignIn = GoogleSignIn();
-
-    // Sign out first to allow choosing a different account
-    await googleSignIn.signOut();
-    // Optionally, disconnect to completely clear cached accounts
-    // await googleSignIn.disconnect();
-
-    final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-    if (googleUser == null) return; // user cancelled
-
-    final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
-    final credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
-
-    final userCredential =
-        await FirebaseAuth.instance.signInWithCredential(credential);
-    final user = userCredential.user;
-
-    // Store user info in Firestore if not already present
-    final userDoc = users.doc(user!.uid);
-    final docSnapshot = await userDoc.get();
-    if (!docSnapshot.exists) {
-      await userDoc.set({
-        'first_name': user.displayName?.split(' ').first ?? '',
-        'last_name': user.displayName?.split(' ').last ?? '',
-        'email': user.email,
-        'isGoogleUser': true,
-      });
-    }
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const HomePage()),
-    );
-  } catch (e) {
-    _showError("Google Sign-In failed: $e");
-  } finally {
-    setState(() => _loading = false);
-  }
-}
-
-
   void _showError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(message, style: const TextStyle(color: Colors.white)),
       backgroundColor: Colors.redAccent,
@@ -124,6 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: _loginFields(),
+            
           ),
         ),
       ),
@@ -132,15 +89,30 @@ class _LoginScreenState extends State<LoginScreen> {
 
   List<Widget> _loginFields() {
     return [
-      const Text(
-        "Login",
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 36,
-          fontWeight: FontWeight.bold,
+        Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.arrow_back, color: Color(0xFF1DB954)),
+              onPressed: () {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  CupertinoPageRoute(builder: (_) => const MyApp()),
+                  (route) => false,
+                );
+              },
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              "Login",
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 36,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
         ),
-      ),
-      const SizedBox(height: 50),
+      const SizedBox(height: 30),
       TextField(
         controller: _usernameController,
         style: const TextStyle(color: Colors.white),
@@ -154,6 +126,8 @@ class _LoginScreenState extends State<LoginScreen> {
         decoration: _inputDecoration("Password"),
       ),
       const SizedBox(height: 40),
+
+      // Login button with loading state
       _loading
           ? const CircularProgressIndicator(color: Color(0xFF1DB954))
           : SizedBox(
@@ -175,25 +149,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
+
       const SizedBox(height: 20),
-      SizedBox(
-        width: double.infinity,
-        height: 50,
-        child: OutlinedButton.icon(
-          onPressed: _signInWithGoogle,
-          icon: Image.asset('assets/logo/google2.png', height: 24),
-          label: const Text('Continue with Google',
-              style: TextStyle(color: Colors.white, fontSize: 16)),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: Colors.white, width: 1.5),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-          ),
-        ),
-      ),
-      const SizedBox(height: 20),
+
+      // Sign-up redirect
       TextButton(
-        onPressed: () => Navigator.pushNamed(context, '/signup'),
+        onPressed: () {
+          Navigator.of(context).push(
+            CupertinoPageRoute(builder: (_) => const SignUpScreen()),
+          );
+        },
         child: const Text(
           "Don't have an account? Sign up",
           style: TextStyle(
@@ -218,14 +183,6 @@ class _LoginScreenState extends State<LoginScreen> {
       focusedBorder: OutlineInputBorder(
         borderSide: const BorderSide(color: Color(0xFF1DB954), width: 2),
         borderRadius: BorderRadius.circular(10),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Colors.red),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Colors.red, width: 2),
       ),
     );
   }

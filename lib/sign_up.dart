@@ -1,5 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:log_in/main.dart';
+import 'log_in.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -47,6 +50,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           'isGoogleUser': false,
         });
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: const Text(
             'Account Successfully Created!',
@@ -60,16 +64,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ));
 
         await Future.delayed(const Duration(seconds: 1));
-        Navigator.pushReplacementNamed(context, '/login');
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(CupertinoPageRoute(builder: (_) => const LoginScreen()));
       } catch (e) {
         _showError("Sign-Up Failed: $e");
       } finally {
+        if (!mounted) return;
         setState(() => _loading = false);
       }
     }
   }
 
   void _showError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(message, style: const TextStyle(color: Colors.white)),
       backgroundColor: Colors.redAccent,
@@ -84,7 +91,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        automaticallyImplyLeading: false, // remove default back arrow
+        automaticallyImplyLeading: false,
         backgroundColor: const Color(0xFF2E2626),
         elevation: 0,
         title: const Text(
@@ -106,7 +113,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back, color: Color(0xFF1DB954)),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        CupertinoPageRoute(builder: (_) => const HomeScreen()),
+                        (route) => false,
+                      );
+                    },
                   ),
                   const SizedBox(width: 8),
                   const Text(
@@ -138,6 +151,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
               const SizedBox(height: 30),
+
+              // Create Account button -> show loader while creating
               _loading
                   ? const CircularProgressIndicator(color: Color(0xFF1DB954))
                   : SizedBox(
@@ -150,6 +165,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(15)),
                         ),
+                        
                         child: const Text(
                           'Create Account',
                           style: TextStyle(
@@ -159,6 +175,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
                       ),
                     ),
+                                  const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        CupertinoPageRoute(builder: (_) => const LoginScreen()),
+                      );
+                    },
+                    child: const Text(
+                      "Aldready have an account? Login",
+                      style: TextStyle(
+                        color: Color(0xFF1DB954),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
